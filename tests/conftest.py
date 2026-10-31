@@ -1,15 +1,38 @@
 import pytest
-from services.user_store import user_store
-from services.event_store import event_store
-from services.registration_store import registration_store
+from fastapi.testclient import TestClient
+
+from models.user_model import User
+from models.event_model import Event
+from models.registration import Registration
+
+from main import app
+from database import TestingSessionLocal, get_db
+
+
+def override_get_db():
+    db = TestingSessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
+
+
+app.dependency_overrides[get_db] = override_get_db
+
+
+@pytest.fixture
+def client():
+    with TestClient(app) as test_client:
+        yield test_client
+
 
 @pytest.fixture(autouse=True)
-def reset_stores():
-    event_store.events.clear()
-    event_store.next_event_id = 1
-
-    user_store.users.clear()
-    user_store.next_user_id = 1
-
-    registration_store.registrations.clear()
-    registration_store.next_registration_id = 1
+def reset_database():
+    db = TestingSessionLocal()
+    try:
+        db.query(Registration).delete()
+        db.query(Event).delete()
+        db.query(User).delete()
+        db.commit()
+    finally:
+        db.close()

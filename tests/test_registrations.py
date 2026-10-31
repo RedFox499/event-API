@@ -1,9 +1,4 @@
-from fastapi.testclient import TestClient
-from main import app
-
-client = TestClient(app)
-
-def test_create_registration_pass():
+def test_create_registration_pass(client):
     create_user = client.post(
         "/users",
         json={"name": "test",
@@ -36,7 +31,7 @@ def test_create_registration_pass():
     assert register_user.json()["event_id"] == event_id
     assert register_user.json()["user_id"] == user1_id
 
-def test_create_registration_duplicate_fail():
+def test_create_registration_duplicate_fail(client):
     create_user = client.post(
         "/users",
         json={"name": "test",
@@ -78,7 +73,7 @@ def test_create_registration_duplicate_fail():
     )
     assert register_user_duplicate.status_code == 409
 
-def test_create_registration_404_fail():
+def test_create_registration_404_fail(client):
     create_user = client.post(
         "/users",
         json={"name": "test",
@@ -98,7 +93,7 @@ def test_create_registration_404_fail():
     )
     assert register_user.status_code == 404
 
-def test_create_registration_user_404_fail():
+def test_create_registration_user_404_fail(client):
     create_event = client.post('/events', json={
         "title": "event1",
         "description": "description",
@@ -119,7 +114,7 @@ def test_create_registration_user_404_fail():
     )
     assert register_user.status_code == 404
 
-def test_create_registration_capacity_fail():
+def test_create_registration_capacity_fail(client):
     create_user = client.post(
         "/users",
         json={"name": "test",
@@ -182,7 +177,7 @@ def test_create_registration_capacity_fail():
     )
     assert register_user3.status_code == 409
 
-def test_delete_registration_pass():
+def test_delete_registration_pass(client):
     create_user = client.post(
         "/users",
         json={"name": "test",
@@ -220,11 +215,11 @@ def test_delete_registration_pass():
     get_registration_deleted = client.get(f"/registrations/{registration_id}")
     assert get_registration_deleted.status_code == 404
 
-def test_delete_registration_fail():
+def test_delete_registration_fail(client):
     delete_registration = client.delete(f"/registrations/{9999}")
     assert delete_registration.status_code == 404
 
-def test_get_registration_details():
+def test_get_registration_details(client):
     create_user = client.post(
         "/users",
         json={"name": "test",
@@ -293,7 +288,7 @@ def test_get_registration_details():
     for registration in details.json():
         assert registration["event_id"] == event_id
 
-def test_get_user_registrations():
+def test_get_user_registrations(client):
     create_user = client.post(
         "/users",
         json={"name": "test",
@@ -343,3 +338,70 @@ def test_get_user_registrations():
     assert len(get_user_registrations.json()) == 1
     for registration in get_user_registrations.json():
         assert registration["user_id"] == user1_id
+
+def test_registration_user_not_found(client):
+    event = client.post("/events", json={
+        "title": "Test Event",
+        "description": "Test description",
+        "location": "Almaty",
+        "capacity": 10,
+        "start": "2026-11-14T18:00:00",
+        "end": "2026-11-15T18:00:00"
+    })
+
+    event_id = event.json()["id"]
+
+    response = client.post("/registrations", json={
+        "event_id": event_id,
+        "user_id": 999999
+    })
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "User not found"
+
+def test_registration_event_not_found(client):
+    user = client.post("/users", json={
+        "name": "Test User",
+        "email": "missing_event@example.com"
+    })
+
+    user_id = user.json()["id"]
+
+    response = client.post("/registrations", json={
+        "event_id": 999999,
+        "user_id": user_id
+    })
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Event not found"
+
+def test_duplicate_registration(client):
+    user = client.post("/users", json={
+        "name": "Test User",
+        "email": "duplicate_reg@example.com"
+    })
+    user_id = user.json()["id"]
+
+    event = client.post("/events", json={
+        "title": "Test Event",
+        "description": "Test description",
+        "location": "Almaty",
+        "capacity": 10,
+        "start": "2026-11-14T18:00:00",
+        "end": "2026-11-15T18:00:00"
+    })
+    event_id = event.json()["id"]
+
+    first = client.post("/registrations", json={
+        "event_id": event_id,
+        "user_id": user_id
+    })
+    assert first.status_code == 200
+
+    second = client.post("/registrations", json={
+        "event_id": event_id,
+        "user_id": user_id
+    })
+
+    assert second.status_code == 409
+    assert second.json()["detail"] == "Registration already registered"

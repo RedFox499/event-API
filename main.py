@@ -15,7 +15,7 @@ app.include_router(events_router)
 app.include_router(registration_router)
 
 
-Base.metadata.create_all(bind=engine)
+
 
 
 

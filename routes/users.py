@@ -3,7 +3,6 @@ from fastapi import APIRouter, HTTPException, status, Response, Depends
 from schemas.user import UserCreate, UserResponse
 from services.user_store import UserStore, user_store
 
-from models.user import User
 from models.user_model import User
 
 from sqlalchemy.orm import Session

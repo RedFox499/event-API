@@ -14,6 +14,16 @@ SessionLocal = sessionmaker(
     autocommit=False,
 )
 
+TEST_DATABASE_URL = os.getenv("TEST_DATABASE_URL")
+
+test_engine = create_engine(TEST_DATABASE_URL)
+
+TestingSessionLocal = sessionmaker(
+    bind=test_engine,
+    autoflush=False,
+    autocommit=False,
+)
+
 if __name__ == "__main__":
     with engine.connect() as connection:
         print("PostgreSQL connected.")

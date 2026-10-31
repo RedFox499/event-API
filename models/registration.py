@@ -2,13 +2,6 @@ from models.base import Base
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy import String, ForeignKey, UniqueConstraint
 
-
-class Registration1:
-    def __init__(self, id: int, event_id: int, user_id: int):
-        self.id = id
-        self.event_id = event_id
-        self.user_id = user_id
-
 class Registration(Base):
     __tablename__ = "registrations"
 

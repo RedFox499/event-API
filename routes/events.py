@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException, status, Response, Depends
+from fastapi import APIRouter, HTTPException, status, Response, Depends, Query
 
 from services.event_store import event_store
 from models.user_model import User
@@ -23,8 +23,17 @@ def create_event(event: EventCreate, db: Session = Depends(get_db)):
     return new_event
 
 @router.get("/events", response_model=list[EventResponse])
-def get_events(db: Session = Depends(get_db)):
-    events_list = db.scalars(select(Event)).all()
+def get_events(db: Session = Depends(get_db), location: str | None = None, page: int = Query(1, ge=1), limit: int = Query(10, ge=1, le=100)):
+    query = select(Event)
+    limit_on_page = limit
+    offset = (page - 1) * limit
+
+    if location is not None:
+        query = query.where(Event.location == location)
+    query = query.order_by(Event.id)
+    query = query.limit(limit_on_page).offset(offset)
+
+    events_list = db.scalars(query).all()
     return events_list
 
 @router.get("/events/{event_id}", response_model=EventResponse)
