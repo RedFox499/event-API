@@ -3,6 +3,7 @@ from datetime import datetime
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy import String, Text
 from models.base import Base
+from sqlalchemy import ForeignKey
 
 class Event(Base):
     __tablename__ = "event"
@@ -14,4 +15,7 @@ class Event(Base):
     capacity: Mapped[int] = mapped_column(nullable=False)
     start: Mapped[datetime] = mapped_column(nullable=False)
     end: Mapped[datetime] = mapped_column(nullable=False)
-
+    creator_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id"),
+        nullable=False
+    )

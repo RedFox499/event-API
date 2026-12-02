@@ -11,12 +11,13 @@ from services.registration_store import registration_store
 from sqlalchemy.orm import Session
 from sqlalchemy import select, func
 from database import get_db
+from security import get_current_user
 
 router = APIRouter()
 
 @router.post("/events", response_model=EventResponse )
-def create_event(event: EventCreate, db: Session = Depends(get_db)):
-    new_event = Event(title=event.title, description=event.description, location=event.location, capacity=event.capacity, start=event.start, end=event.end)
+def create_event(event: EventCreate, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    new_event = Event(title=event.title, description=event.description, location=event.location, capacity=event.capacity, start=event.start, end=event.end, creator_id = current_user.id)
     db.add(new_event)
     db.commit()
     db.refresh(new_event)
@@ -46,13 +47,17 @@ def get_event_by_id(event_id: int, db: Session = Depends(get_db)):
     raise HTTPException(status_code=404, detail="Event not found")
 
 @router.patch("/events/{event_id}", response_model=EventResponse)
-def update_event(event_id: int, event_updated: EventUpdate, db: Session = Depends(get_db)):
+def update_event(event_id: int, event_updated: EventUpdate, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     event_exist = db.scalar(
         select(Event).where(Event.id == event_id)
     )
     if event_exist is None:
         raise HTTPException(status_code=404, detail="Event not found")
-
+    if current_user.id != event_exist.creator_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You can only delete your own event!"
+        )
     updated_data = event_updated.model_dump(exclude_unset=True)
     new_start = updated_data.get("start", event_exist.start)
     new_end = updated_data.get("end", event_exist.end)
@@ -80,11 +85,16 @@ def update_event(event_id: int, event_updated: EventUpdate, db: Session = Depend
     return event_exist
 
 @router.delete("/events/{event_id}", response_model=EventResponse)
-def delete_event(event_id: int, db: Session = Depends(get_db)):
+def delete_event(event_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     event_exist = db.scalar(
         select(Event).where(Event.id == event_id)
     )
     if event_exist is not None:
+        if current_user.id != event_exist.creator_id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="You can only delete your own event!"
+            )
         db.delete(event_exist)
         db.commit()
         return event_exist
